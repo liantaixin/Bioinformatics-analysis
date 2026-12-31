@@ -1,40 +1,29 @@
 
 rm(list=ls())
-setwd("E:/phD/分析模块/16s_sci_3/Meta分析/")
+setwd("E:/phD/鍒嗘瀽妯″潡/16s_sci_3/Meta鍒嗘瀽/")
 
 if (!requireNamespace("meta", quietly = TRUE)) install.packages("meta")
 library(meta)
 
-## =============================================================================
-## 敏感性分析（meta 包, SMD）
-## 原代码的问题：
-##   1) 读 data2.csv, 但目录里只有 data2all.csv (GB18030)
-##   2) 引用 study / year / SST 列, 当前数据都没有
-##   3) metacont() 的 6 个参数是 n.e/mean.e/sd.e/n.c/mean.c/sd.c
-##      (实验组与对照组的样本量、均值、标准差), 不是 6 个金属浓度列,
-##      把 As, Cd, Cr, Cu, Ni, SST 直接传进去在方法上不成立
-## 因此按当前数据重新构造研究级的两组统计量, 再做敏感性分析。
-## =============================================================================
 
-## ---------- 0. 配置区（关键假设，可按需修改） ----------
+
+## --------- 0. Configuration Area----------
 DATA_FILE     <- "data2all.csv"
 FILE_ENC      <- "GB18030"
-STUDY_VAR     <- "Regional types"   # 研究/亚组单位：20 个区域类型
-GROUP_VAR     <- "CPDOE"            # 分组依据
-GROUP_CUT     <- 0                  # CPDOE > 0 为实验组(e), = 0 为对照组(c)
-OUTCOME_VAR   <- "As"               # 效应量对应的连续变量（原代码第一个列为 As）
-LOG_OUTCOME   <- TRUE               # 浓度右偏, 做 ln(x+1) 变换
-BIAS_METHOD   <- "Egger"           # 漏斗图不对称检验; SMD 更宜改为 "Pustejovsky"
-EXCLUDE_STUDY <- NULL               # 指定要排除的研究名; NULL = 自动选样本量最大的研究
+STUDY_VAR     <- "Regional types"   
+GROUP_VAR     <- "CPDOE"           
+GROUP_CUT     <- 0                 
+OUTCOME_VAR   <- "As"             
+LOG_OUTCOME   <- TRUE             
+BIAS_METHOD   <- "Egger"        
+EXCLUDE_STUDY <- NULL          
 OUT_DIR       <- getwd()
-## 说明: Egger 回归对 SMD 存在已知偏倚 (SMD 与其标准误并非独立),
-##       Pustejovsky & Rodgers (2019) 的检验专为 SMD 设计, meta 包同样支持;
-##       如需更严谨的发表偏倚判断, 把 BIAS_METHOD 改为 "Pustejovsky" 重跑。
 
-## ---------- 1. 读入与清洗 ----------
+
+## ---------- 1.  ----------
 clean_num <- function(v) {
   v <- trimws(as.character(v))
-  v[is.na(v)] <- ""            # 避免 NA 进入逻辑下标导致赋值报错
+  v[is.na(v)] <- ""            # NA clean
   v <- gsub("\u2013|\u2014|\u2212", "-", v)
   miss <- v == "" | v == "-" |
     grepl("^(ND|BD|n/d|n\\.d\\.|n\\.r\\.|NA|<\\s*LOD)$", v, ignore.case = TRUE) |
@@ -51,11 +40,11 @@ clean_num <- function(v) {
 md <- read.csv(DATA_FILE, fileEncoding = FILE_ENC,
                check.names = FALSE, stringsAsFactors = FALSE)
 names(md) <- trimws(names(md))
-cat("读入:", nrow(md), "行,", ncol(md), "列\n")
+cat("read:", nrow(md), "row,", ncol(md), "column\n")
 
 need <- unique(c(STUDY_VAR, GROUP_VAR, OUTCOME_VAR))
 if (!all(need %in% names(md)))
-  stop("缺少列: ", paste(setdiff(need, names(md)), collapse = ", "))
+  stop("Missing columns: ", paste(setdiff(need, names(md)), collapse = ", "))
 
 dat <- data.frame(
   studlab = trimws(as.character(md[[STUDY_VAR]])),
@@ -65,10 +54,10 @@ dat <- data.frame(
 )
 if (LOG_OUTCOME) dat$y <- log1p(dat$y)
 dat <- dat[!is.na(dat$studlab) & !is.na(dat$grp) & !is.na(dat$y), ]
-cat("有效观测:", nrow(dat), " 研究数:", length(unique(dat$studlab)), "\n")
+cat("Effective observation:", nrow(dat), " Research number:", length(unique(dat$studlab)), "\n")
 
-## ---------- 2. 构造研究级两组统计量 ----------
-# 实验组 e = GROUP_VAR > GROUP_CUT；对照组 c = 其余
+## ---------- 2. ----------
+# e = GROUP_VAR > GROUP_CUT锛沜 = 鍏朵綑
 agg <- do.call(rbind, lapply(split(dat, dat$studlab), function(g) {
   e <- g[g$grp >  GROUP_CUT, ]
   c <- g[g$grp <= GROUP_CUT, ]
@@ -81,18 +70,18 @@ agg <- do.call(rbind, lapply(split(dat, dat$studlab), function(g) {
              stringsAsFactors = FALSE)
 }))
 rownames(agg) <- NULL
-cat("可纳入 meta 分析的研究数:", nrow(agg), "\n")
-if (nrow(agg) < 3) stop("有效研究数不足 3 个, 无法做敏感性分析")
+cat("Number of studies eligible for meta-analysis:", nrow(agg), "\n")
+if (nrow(agg) < 3) stop("Insufficient number of valid studies, so sensitivity analysis cannot be performed")
 write.csv(agg, file.path(OUT_DIR, "Sens_study_level.csv"), row.names = FALSE)
 
-## ---------- 3. 主模型 ----------
+## ---------- 3. main model ----------
 mod <- metacont(n.e, mean.e, sd.e, n.c, mean.c, sd.c,
                 sm = "SMD", studlab = studlab, data = agg)
 summary(mod)
 writeLines(capture.output(summary(mod)),
            file.path(OUT_DIR, "Sens_main_summary.txt"))
 
-# 固定效应与随机效应对比（模型设定敏感性）
+
 cmp <- function(tag, obj) {
   data.frame(model = tag,
              TE = unname(obj$TE.pooled),
@@ -113,21 +102,21 @@ model_cmp <- tryCatch(
 if (!is.null(model_cmp))
   write.csv(model_cmp, file.path(OUT_DIR, "Sens_model_comparison.csv"), row.names = FALSE)
 
-## ---------- 4. 漏斗图与 Egger 检验 ----------
+## ---------- 4.Funnel plot and Egger鈥檚 test ----------
 pdf(file.path(OUT_DIR, "Fig_funnel.pdf"), width = 7, height = 6)
 funnel(mod)
 dev.off()
 eg <- tryCatch(metabias(mod, method.bias = BIAS_METHOD),
                error = function(e) NULL)
-# k < k.min(默认 10) 时 metabias 不做检验, 返回对象没有 pval
+
 egger_p <- if (is.null(eg) || is.null(eg$pval)) NA_real_ else as.numeric(eg$pval)
-cat(BIAS_METHOD, "检验 p =", egger_p, "\n")
+cat(BIAS_METHOD, " p =", egger_p, "\n")
 
 pdf(file.path(OUT_DIR, "Fig_forest_main.pdf"), width = 9, height = 8)
 forest(mod)
 dev.off()
 
-## ---------- 5. 留一法敏感性分析（核心） ----------
+## ---------- 5. Sensitivity analysis of the leave-one-out method ----------
 inf <- metainf(mod, pooled = "random")
 inf_tab <- data.frame(
   omitted_study = inf$studlab,
@@ -140,15 +129,15 @@ write.csv(inf_tab, file.path(OUT_DIR, "Sens_leave_one_out.csv"), row.names = FAL
 pdf(file.path(OUT_DIR, "Fig_forest_leave_one_out.pdf"), width = 9, height = 8)
 forest(inf)
 dev.off()
-cat("留一法合并效应范围:", paste(round(range(inf_tab$TE), 4), collapse = " ~ "), "\n")
+cat("Leave-one-out method combined effect range:", paste(round(range(inf_tab$TE), 4), collapse = " ~ "), "\n")
 
-## ---------- 6. 排除特定研究（原代码 exclude 的等价实现） ----------
+## ---------- 6.  ----------
 if (is.null(EXCLUDE_STUDY)) {
   ex_id <- which.max(agg$n.e + agg$n.c)
   EXCLUDE_STUDY <- as.character(agg$studlab[ex_id])
 } else {
   ex_id <- which(as.character(agg$studlab) == EXCLUDE_STUDY)
-  if (length(ex_id) == 0) stop("找不到要排除的研究: ", EXCLUDE_STUDY)
+  if (length(ex_id) == 0) stop("Unable to find the studies to be excluded: ", EXCLUDE_STUDY)
 }
 mod2 <- metacont(n.e, mean.e, sd.e, n.c, mean.c, sd.c,
                  sm = "SMD", studlab = studlab, data = agg,
@@ -156,37 +145,36 @@ mod2 <- metacont(n.e, mean.e, sd.e, n.c, mean.c, sd.c,
 summary(mod2)
 writeLines(capture.output(summary(mod2)),
            file.path(OUT_DIR, "Sens_exclude_study.txt"))
-cat("已排除研究:", EXCLUDE_STUDY, "\n")
+cat("Excluded from the study:", EXCLUDE_STUDY, "\n")
 
-## ---------- 7. 运行摘要 ----------
+## ---------- 7. ----------
 writeLines(c(
-  "=== 敏感性分析运行摘要 ===",
-  sprintf("数据源: %s (编码 %s), 原始 %d 行", DATA_FILE, FILE_ENC, nrow(md)),
-  sprintf("有效观测: %d 行; 可纳入研究: %d 个", nrow(dat), nrow(agg)),
-  sprintf("研究单位: %s; 分组: %s > %s 为实验组, 其余为对照组",
+  "=== Summary of Sensitivity Analysis Run ===",
+  sprintf("data origin: %s (coding %s), original %d row", DATA_FILE, FILE_ENC, nrow(md)),
+  sprintf("Valid observations: %d lines; Eligible for inclusion in the study: %d", nrow(dat), nrow(agg)),
+  sprintf("Research institution: %s; Grouping: %s > %s is the experimental group, and the rest are the control group",
           STUDY_VAR, GROUP_VAR, GROUP_CUT),
-  sprintf("结局变量: %s (log1p = %s); 效应量: SMD (Hedges g)",
+  sprintf("Outcome variable: %s (log1p = %s); effect size: SMD (Hedges g)",
           OUTCOME_VAR, LOG_OUTCOME),
-  sprintf("%s 检验 p = %.6g", BIAS_METHOD, egger_p),
-  sprintf("留一法合并效应范围: %.4f ~ %.4f",
+  sprintf("%s  p = %.6g", BIAS_METHOD, egger_p),
+  sprintf("Leave-one-out method combined effect range: %.4f ~ %.4f",
           min(inf_tab$TE), max(inf_tab$TE)),
-  sprintf("排除研究: %s (样本量最大)", EXCLUDE_STUDY),
+  sprintf("Excluded from the study: %s (largest sample size)", EXCLUDE_STUDY),
   "",
-  "输出文件:",
-  "  Sens_main_summary.txt / Sens_exclude_study.txt  主模型与排除研究后的完整结果",
-  "  Sens_study_level.csv          各研究两组的 n/mean/sd",
-  "  Sens_leave_one_out.csv        留一法（每次剔除一个研究）的合并效应",
-  "  Sens_model_comparison.csv     固定效应 vs 随机效应",
+  "杈撳嚭鏂囦欢:",
+  "  Sens_main_summary.txt / Sens_exclude_study.txt",
+  "  Sens_study_level.csv",
+  "  Sens_leave_one_out.csv",
+  "  Sens_model_comparison.csv",
   "  Fig_funnel.pdf / Fig_forest_main.pdf / Fig_forest_leave_one_out.pdf",
-  "",
-  "方法学说明:",
-  "  1. 原代码把 6 个金属浓度列当作 metacont 的 6 个统计量参数, 方法上不成立;",
-  "     metacont 需要实验组与对照组各自的 n/mean/sd, 本脚本按配置区假设重新构造。",
-  "  2. 敏感性分析以 metainf() 留一法为主, 辅以固定/随机模型对比与排除特定研究。",
-  "  3. 漏斗图不对称检验仅在研究数 >= 10 时有意义 (metabias 的 k.min 默认 10)。",
-  "  4. Egger 回归对 SMD 有偏倚, 严谨结论建议 BIAS_METHOD = \"Pustejovsky\" 重跑。",
-  "  5. 研究单位是区域类型而非独立文献, 效应量只解释为区域层面关联, 不作因果推断。",
-  "  6. 若实际研究设计不是按 CPDOE 分组、或结局变量不是 As, 请修改配置区后重跑。"
-), file.path(OUT_DIR, "00_运行摘要.txt"))
+  "","Methodological note:",
+"  1. The original code treats the 6 metal concentration columns as the 6 statistical parameter values of metacont, which is methodologically invalid;" ,
+"     metacont requires the n/mean/sd for both the experimental and control groups; this script reconstructs them based on the assumptions in the configuration section." ,
+" 2. Sensitivity analysis primarily used the metainf() leave-one-out method, supplemented by comparisons between fixed/random models and the exclusion of specific studies." ,
+" 3. The funnel plot asymmetry test is meaningful only when the number of studies >= 10 (the default k.min for metabias is 10)." ,
+" 4. Egger regression indicates bias in SMD; to reach a rigorous conclusion, it is recommended to rerun with BIAS_METHOD = \"Pustejovsky\"." ,
+" 5. The research units are regions rather than independent documents; effect sizes are interpreted only as associations at the regional level, and no causal inferences are made." ,
+" 6. If the actual study design is not grouped by CPDOE, or the outcome variable is not As, please modify the configuration section and rerun."
+), file.path(OUT_DIR, "00_杩愯鎽樿.txt"))
 
-cat("\n完成, 结果输出至:", OUT_DIR, "\n")
+cat("\nCompleted, results output to:", OUT_DIR, "\n")
