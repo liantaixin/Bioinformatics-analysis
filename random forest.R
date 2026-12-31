@@ -1,5 +1,5 @@
 rm(list = ls())
-setwd("E://phD/·ÖÎöÄ£¿é/16s_sci_3/È«ÇòËæ»úÉ­ÁÖ/")
+setwd("E://phD/åˆ†ææ¨¡å—/16s_sci_3/å…¨çƒéšæœºæ£®æ—/")
 
 #install.packages("ranger")
 if (!requireNamespace("ranger", quietly = TRUE)) install.packages("ranger")
@@ -9,13 +9,13 @@ library(tibble)
 library(ggplot2)
 library(patchwork)
 
-## 1. ¶ÁÈë (µ±Ç°Êı¾İÎª GB18030 ±àÂë)
+## 1
 dat <- read.csv("data2all.csv", stringsAsFactors = FALSE,
                 check.names = FALSE, fileEncoding = "GB18030")
 names(dat) <- trimws(names(dat))
-cat("¶ÁÈë:", nrow(dat), "ĞĞ,", ncol(dat), "ÁĞ\n")
+cat("è¯»å…¥:", nrow(dat), "è¡Œ,", ncol(dat), "åˆ—\n")
 
-# ÊıÖµÇåÏ´: Ô­Ê¼µ¥Ôª¸ñº¬ <¼ì³öÏŞ¡¢ND¡¢ÎÊºÅ·Ö¸ô·û¡¢¶ººÅĞ¡Êıµã¡¢Î²²¿×ÖÄ¸µÈ
+
 clean_num <- function(x) {
   x <- trimws(as.character(x))
   x <- gsub("\u2013|\u2014|\u2212", "-", x)
@@ -31,9 +31,8 @@ clean_num <- function(x) {
   suppressWarnings(as.numeric(x))
 }
 
-## 2. ±äÁ¿·Ö×éÔªÊı¾İ
-# Ô­Êı¾İµÄ "Regional types" ÔÚµ±Ç° CSV ÖĞ²»´æÔÚ, ¶ÔÓ¦ÁĞÎª "Regions";
-# Group Ö±½ÓÓÃ±äÁ¿Ãû, ²ÅÄÜÓë group_colors µÄÃüÃûÏòÁ¿ÕıÈ·Æ¥Åä
+## 2
+
 variable_group <- tibble(Variable =
                           c("As", "Cd", "Cr", "Cu",
                             "Ni", "Pb", "Zn", "Hg",
@@ -42,30 +41,30 @@ variable_group <- tibble(Variable =
   mutate(Group = Variable)
 print(variable_group)
 
-categorical_variables <- c("Regions")   # ÔªÊı¾İÓÃ, ²»½øÈë ranger ¹«Ê½
+categorical_variables <- c("Regions")   
 continuous_variables  <- c("As", "Cd", "Cr", "Cu",
                            "Ni", "Pb", "Zn", "Hg",
                            "TOC", "Temperature", "Longitude",
                            "Latitude")
 
 dat[continuous_variables] <- lapply(dat[continuous_variables], clean_num)
-dat$CPDOE <- clean_num(dat$CPDOE)       # Ö±½Ó×ªÊıÖµ, ²»¾­¹ı factor ÔÙ as.numeric
+dat$CPDOE <- clean_num(dat$CPDOE)      
 dat$Regions <- factor(dat$Regions)
 
 str(dat)
 summary(dat)
-cat("·ÖÀà±äÁ¿Ë®Æ½Êı: "); print(sapply(dat[categorical_variables], nlevels))
-cat("¸÷ÁĞÈ±Ê§ÖµÊıÁ¿: "); print(colSums(is.na(dat)))
+cat("Number of levels for categorical variables: "); print(sapply(dat[categorical_variables], nlevels))
+cat("Number of missing values in each column: "); print(colSums(is.na(dat)))
 
-## 3. ÌŞ³ı·ÖÎöËùĞè±äÁ¿ÖĞÈ±Ê§µÄÑù±¾
+## 3. 
 analysis_variables <- c("CPDOE", continuous_variables)
 dat_rf <- dat %>%
   select(all_of(analysis_variables)) %>%
   na.omit()
-cat("Ëæ»úÉ­ÁÖ½¨Ä£Ñù±¾:", nrow(dat_rf), "ĞĞ\n")
-cat("CPDOE È¡Öµ·¶Î§:", paste(range(dat_rf$CPDOE), collapse = " ~ "), "\n")
+cat("Random forest modeling sample:", nrow(dat_rf), "è¡Œ\n")
+cat("CPDOE:", paste(range(dat_rf$CPDOE), collapse = " ~ "), "\n")
 
-## 4. ¹¹½¨Ëæ»úÉ­ÁÖÄ£ĞÍ
+## 4. 
 set.seed(1999)
 
 rf <- ranger(formula = CPDOE ~ As + Cd + Cr + Cu + Ni + Pb + Zn + Hg + TOC + Temperature + Longitude + Latitude,
@@ -75,7 +74,7 @@ rf <- ranger(formula = CPDOE ~ As + Cd + Cr + Cu + Ni + Pb + Zn + Hg + TOC + Tem
 
 print(rf)
 
-# ranger »Ø¹é: r.squared Îª OOB R2, prediction.error Îª OOB MSE
+# ranger å›å½’: r.squared ä¸º OOB R2, prediction.error ä¸º OOB MSE
 explained_variation <- rf$r.squared * 100
 cat("(Explained variation) =", round(explained_variation, 1), "%\n")
 cat("OOB (OOB prediction error, MSE) =", rf$prediction.error, "\n")
@@ -96,8 +95,8 @@ importance_dat <- importance_raw %>%
 print(importance_dat)
 cat("The sum of relative importance =", sum(importance_dat$Relative_importance), "%\n")
 
-## 5. °´±äÁ¿»ã×ÜÏà¶Ô¹±Ï× (ÓÃÓÚ¶ÑµşÍ¼)
-# ÏÔÊ½°´ÖØÒªĞÔË³ĞòÀÛ»ı, ±ÜÃâ dplyr ·Ö×éÊä³öË³Ğò²»È·¶¨
+## 5. 
+
 group_importance <- importance_dat %>%
   arrange(desc(Relative_importance)) %>%
   transmute(
@@ -110,23 +109,23 @@ group_importance <- importance_dat %>%
   )
 print(group_importance)
 
-## 6. ±£´æ½á¹û
+## 6. 
 write.csv(importance_dat, "Fig_variable_importance.csv", row.names = FALSE)
 write.csv(group_importance, "Fig_group_importance.csv", row.names = FALSE)
 saveRDS(rf, "Fig_random_forest_model.rds")
 writeLines(c(
-  "=== Ëæ»úÉ­ÁÖÔËĞĞÕªÒª ===",
-  sprintf("Êı¾İÔ´: data2all.csv (GB18030), Ô­Ê¼ %d ĞĞ", nrow(dat)),
-  sprintf("½¨Ä£Ñù±¾: %d ĞĞ (·ÖÎö±äÁ¿ÎŞÈ±Ê§)", nrow(dat_rf)),
-  sprintf("Ô¤²â±äÁ¿: %d ¸ö, num.trees = 2000, mtry = 3, min.node.size = 5",
+  "===Random Forest Execution Summary===",
+  sprintf("data origin: data2all.csv", nrow(dat)),
+  sprintf("Construction sample: %d ", nrow(dat_rf)),
+  sprintf("predictive variable: %d , num.trees = 2000, mtry = 3, min.node.size = 5",
           length(continuous_variables)),
   sprintf("importance = permutation, respect.unordered.factors = order, seed = 1999"),
   sprintf("OOB R-squared = %.6f (Explained variation = %.2f%%)",
           rf$r.squared, explained_variation),
   sprintf("OOB prediction error (MSE) = %.6f", rf$prediction.error)),
-  "00_ÔËĞĞÕªÒª.txt")
+  "00_Execution Summary.txt")
 
-# ÉèÖÃ±äÁ¿×éµÄÍ³Ò»ÅäÉ«
+
 group_colors <- c( "As" = "#58B89F",
                    "Ni" = "#FFA600",
                    "Longitude" = "#3A9EDB",
@@ -144,7 +143,7 @@ group_colors <- c( "As" = "#58B89F",
 importance_dat <- importance_dat %>%
   mutate(Variable_label = factor(Variable, levels = rev(Variable)))
 
-## 7. »æÍ¼
+## 7. plot
 xmax <- max(importance_dat$Relative_importance) * 1.20
 
 p_variable <- ggplot(importance_dat, aes(x = Relative_importance, y = Variable_label, fill = Group)) +
