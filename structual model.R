@@ -5,19 +5,19 @@ library(plspm)
 library(ggplot2)
 library(gridExtra)
 library(dplyr)     # bind_rows / %>% / filter / left_join / arrange / mutate / select
-setwd("E:/phD/·ÖÎöÄ£¿é/16s_sci_3/È«ÇòSEMÄ£ĞÍ/")
+setwd("E:/phD/åˆ†ææ¨¡å—/16s_sci_3/å…¨çƒSEMæ¨¡å‹/")
 
-out_dir <- "E:/phD/·ÖÎöÄ£¿é/16s_sci_3/È«ÇòSEMÄ£ĞÍ/sem1_results"
+out_dir <- "E:/phD/åˆ†ææ¨¡å—/16s_sci_3/å…¨çƒSEMæ¨¡å‹/sem1_results"
 dir.create(out_dir, showWarnings = FALSE)
 
-## ÅäÖÃÇø ---------------------------------------------------------------
-# È«²¿ 15 ¸ö±äÁ¿µÄÍêÕû°¸ÀıÌ«ÉÙ, Ä£ĞÍÎŞ·¨¹À¼Æ; °´È±Ê§Çé¿öÈ¡Éáºó¿ÉÅÜ
-# ¿ÉÑ¡×éºÏ¼ûÔËĞĞºóÊä³öµÄ "ÍêÕû°¸ÀıÊı¶Ô±È.csv"
+## é…ç½®åŒº ---------------------------------------------------------------
+# å…¨éƒ¨ 15 ä¸ªå˜é‡çš„å®Œæ•´æ¡ˆä¾‹å¤ªå°‘, æ¨¡å‹æ— æ³•ä¼°è®¡; æŒ‰ç¼ºå¤±æƒ…å†µå–èˆåå¯è·‘
+# å¯é€‰ç»„åˆè§è¿è¡Œåè¾“å‡ºçš„ "å®Œæ•´æ¡ˆä¾‹æ•°å¯¹æ¯”.csv"
 DROP_VARS <- c("PH", "DO", "fraction", "TOC")
 BR <- 1000
-set.seed(20261226)
+set.seed(1999)
 
-## 1. ¶ÁÈëÓëÇåÏ´ ---------------------------------------------------------
+## 1. è¯»å…¥ä¸æ¸…æ´— ---------------------------------------------------------
 data <- read.csv("data2all.csv", header = TRUE,
                  fileEncoding = "GB18030", check.names = FALSE)
 names(data) <- trimws(names(data))
@@ -37,7 +37,7 @@ clean_num <- function(x) {
   suppressWarnings(as.numeric(x))
 }
 
-## 2. ÑØÓÃÔ­À´µÄ¿é¶¨Òå ---------------------------------------------------
+## 2. æ²¿ç”¨åŸæ¥çš„å—å®šä¹‰ ---------------------------------------------------
 comdata <- list(CPDOE = "CPDOE",
                 As = "As",
                 Geo = c("Longitude", "Latitude"),
@@ -53,16 +53,16 @@ comdata <- list(CPDOE = "CPDOE",
                 Salinity = "Salinity",
                 PH = "PH",
                 DO = "DO")
-# ÁĞÃû´óĞ¡Ğ´²»Ãô¸Ğ¶ÔÆë (µ±Ç° CSV ÖĞÎª "Fraction")
+# åˆ—åå¤§å°å†™ä¸æ•æ„Ÿå¯¹é½ (å½“å‰ CSV ä¸­ä¸º "Fraction")
 nm <- names(data)
 for (v in unique(unlist(comdata))) {
   hit <- which(tolower(nm) == tolower(v))
   if (length(hit) > 0) nm[hit[1]] <- v
 }
 names(data) <- nm
-data_orig <- data     # Î´ÇåÏ´¿ìÕÕ, ¹©Ä©Î²ÍêÕû°¸ÀıÊı¶Ô±ÈÊ¹ÓÃ
+data_orig <- data     # æœªæ¸…æ´—å¿«ç…§, ä¾›æœ«å°¾å®Œæ•´æ¡ˆä¾‹æ•°å¯¹æ¯”ä½¿ç”¨
 
-## 3. Â·¾¶¹ØÏµ (ÑØÓÃÔ­À´µÄÉè¶¨; "Salinity (¡ë)" ÔÚ¹«Ê½Àï·Ç·¨, ¸ÄÎª Salinity) ----
+## 3. è·¯å¾„å…³ç³» (æ²¿ç”¨åŸæ¥çš„è®¾å®š; "Salinity (â€°)" åœ¨å…¬å¼é‡Œéæ³•, æ”¹ä¸º Salinity) ----
 model_formulas <- list(
   CPDOE = ~ Geo + As + Ni + Cd + Cu + Pb + Zn + Hg + TOC + Temperature + fraction + Salinity + PH + DO,
   As   = ~ Geo + TOC + Temperature + fraction + Salinity + PH + DO,
@@ -76,8 +76,8 @@ model_formulas <- list(
   Geo  = ~ 1
 )
 
-# plspm ÒªÇó path_matrix ÎªÏÂÈı½Ç (ĞĞ=±»½âÊÍ, ÁĞ=½âÊÍ),
-# ÇÒ blocks Ë³ĞòĞëÓë LV Ò»ÖÂ, ¹Ê°´Òò¹ûÍØÆËĞòÅÅÁĞ
+# plspm è¦æ±‚ path_matrix ä¸ºä¸‹ä¸‰è§’ (è¡Œ=è¢«è§£é‡Š, åˆ—=è§£é‡Š),
+# ä¸” blocks é¡ºåºé¡»ä¸ LV ä¸€è‡´, æ•…æŒ‰å› æœæ‹“æ‰‘åºæ’åˆ—
 env_all <- c("TOC", "Temperature", "fraction", "Salinity", "PH", "DO")
 met_all <- c("As", "Ni", "Cd", "Cu", "Pb", "Zn", "Hg")
 env_keep <- setdiff(env_all, DROP_VARS)
@@ -92,39 +92,39 @@ for (end_var in names(model_formulas)) {
   rhs_vars <- intersect(rhs_vars, latent_vars)
   dat_path[end_var, rhs_vars] <- 1
 }
-# Ô­Ğ´·¨ matrix(1,...) * lower.tri(...) »áµÃµ½±¥ºÍÏÂÈı½Ç, Óë model_formulas ÎŞ¹Ø
+# åŸå†™æ³• matrix(1,...) * lower.tri(...) ä¼šå¾—åˆ°é¥±å’Œä¸‹ä¸‰è§’, ä¸ model_formulas æ— å…³
 if (any(dat_path[upper.tri(dat_path)] != 0))
-  stop("path_matrix ·ÇÏÂÈı½Ç, Çë¼ì²é latent_vars Ë³Ğò")
+  stop("path_matrix éä¸‹ä¸‰è§’, è¯·æ£€æŸ¥ latent_vars é¡ºåº")
 print(dat_path)
 
-## 4. ÊıÖµ»¯ + ÍêÕû°¸Àı ---------------------------------------------------
+## 4. æ•°å€¼åŒ– + å®Œæ•´æ¡ˆä¾‹ ---------------------------------------------------
 mvs <- unique(unlist(comdata))
 for (v in mvs) data[[v]] <- clean_num(data[[v]])
-# ½¨Ä£Ç°¼ì²é³£ÊıÁĞ, ±ÜÃâ plspm È¨ÖØµü´ú³öÏÖ NA
+# å»ºæ¨¡å‰æ£€æŸ¥å¸¸æ•°åˆ—, é¿å… plspm æƒé‡è¿­ä»£å‡ºç° NA
 zv <- mvs[vapply(data[, mvs], function(z) {
   vv <- var(z, na.rm = TRUE); !is.finite(vv) || vv < 1e-12
 }, logical(1))]
-if (length(zv) > 0) stop("½¨Ä£×Ó¼¯ÖĞ³£ÊıÁĞ: ", paste(zv, collapse = ", "),
-                         "\nÇëµ÷Õû DROP_VARS ÒÔÀ©´óÍêÕû°¸Àı")
+if (length(zv) > 0) stop("å»ºæ¨¡å­é›†ä¸­å¸¸æ•°åˆ—: ", paste(zv, collapse = ", "),
+                         "\nè¯·è°ƒæ•´ DROP_VARS ä»¥æ‰©å¤§å®Œæ•´æ¡ˆä¾‹")
 data <- data[complete.cases(data[, mvs]), ]
-cat("½¨Ä£Ñù±¾:", nrow(data), "ĞĞ; Ç±±äÁ¿:", length(latent_vars),
-    "¸ö; Ö±½ÓÂ·¾¶:", sum(dat_path), "Ìõ\n")
+cat("å»ºæ¨¡æ ·æœ¬:", nrow(data), "è¡Œ; æ½œå˜é‡:", length(latent_vars),
+    "ä¸ª; ç›´æ¥è·¯å¾„:", sum(dat_path), "æ¡\n")
 
-dat_modes <- rep("A", length(latent_vars))   # Ô­ c("A", 7) ³¤¶È²»µÈÓÚ¿éÊı, plspm »á±¨´í
+dat_modes <- rep("A", length(latent_vars))   # åŸ c("A", 7) é•¿åº¦ä¸ç­‰äºå—æ•°, plspm ä¼šæŠ¥é”™
 
-## 5. ÔËĞĞ PLS-PM ---------------------------------------------------------
+## 5. è¿è¡Œ PLS-PM ---------------------------------------------------------
 dat_pls <- plspm(data, dat_path, comdata, modes = dat_modes,
                  scaled = TRUE, boot.val = TRUE, br = BR)
 summary(dat_pls)
 
 tryCatch({
-  pdf(file.path(out_dir, "sem1_ÄÚÄ£ĞÍÂ·¾¶Í¼.pdf"), width = 12, height = 9)
+  pdf(file.path(out_dir, "sem1_å†…æ¨¡å‹è·¯å¾„å›¾.pdf"), width = 12, height = 9)
   innerplot(dat_pls, colpos = 'red', colneg = 'blue', show.values = TRUE,
             lcol = 'gray', box.lwd = 0)
-}, error = function(e) cat("Â·¾¶Í¼Éú³ÉÊ§°Ü:", conditionMessage(e), "\n"),
+}, error = function(e) cat("è·¯å¾„å›¾ç”Ÿæˆå¤±è´¥:", conditionMessage(e), "\n"),
    finally = { if (identical(names(dev.cur()), "pdf")) dev.off() })
 
-## 6. ÌáÈ¡Â·¾¶ÏµÊı (±£ÁôÔ­À´µÄÕûÀí·½Ê½) ----------------------------------
+## 6. æå–è·¯å¾„ç³»æ•° (ä¿ç•™åŸæ¥çš„æ•´ç†æ–¹å¼) ----------------------------------
 inner_model <- dat_pls$inner_model
 path_coefficients <- bind_rows(lapply(names(inner_model),
   function(name) {
@@ -136,13 +136,13 @@ path_coefficients <- bind_rows(lapply(names(inner_model),
               pValue = inner_model[[name]][, "Pr(>|t|)"])
   })) %>% filter(Predictor != "Intercept")
 
-# dplyr µÄ filter ²»±£ÁôĞĞÃû, ĞèÏÔÊ½È¡ inner_summary µÄ rownames
+# dplyr çš„ filter ä¸ä¿ç•™è¡Œå, éœ€æ˜¾å¼å– inner_summary çš„ rownames
 r_squared <- data.frame(Response = rownames(dat_pls$inner_summary),
                         R2 = dat_pls$inner_summary$R2,
                         Type = dat_pls$inner_summary$Type) %>%
   filter(Type == "Endogenous") %>% select(Response, R2)
 
-# bootstrap ÏÔÖøĞÔ: plspm µÄ boot$paths Ö»¸ø Original/Mean.Boot/Std.Error/95% CI, ÎŞ p Öµ
+# bootstrap æ˜¾è‘—æ€§: plspm çš„ boot$paths åªç»™ Original/Mean.Boot/Std.Error/95% CI, æ—  p å€¼
 bp <- as.data.frame(dat_pls$boot$paths)
 bp$Path <- rownames(bp)
 bp$boot_t <- bp$Original / bp$Std.Error
@@ -167,7 +167,7 @@ print(path_coefficients)
 write.csv(path_coefficients, file = file.path(out_dir, "path_coefficients2.csv"),
           row.names = FALSE)
 
-## 7. Ö±½Ó/¼ä½ÓĞ§Ó¦Õ¼±È (Ô­ data.matrix »á°ÑÊıÖµÁĞÇ¿ÖÆ³É×Ö·û, ÕâÀï±£³ÖÊıÖµĞÍ)
+## 7. ç›´æ¥/é—´æ¥æ•ˆåº”å æ¯” (åŸ data.matrix ä¼šæŠŠæ•°å€¼åˆ—å¼ºåˆ¶æˆå­—ç¬¦, è¿™é‡Œä¿æŒæ•°å€¼å‹)
 eff <- dat_pls$effects
 eff$relationships <- as.character(eff$relationships)
 eff$direct_pct   <- ifelse(abs(eff$total) > 1e-8, 100 * eff$direct / eff$total, NA)
@@ -183,7 +183,7 @@ te$total_ci_sig <- !(te$perc.025 <= 0 & te$perc.975 >= 0)
 eff <- eff %>% left_join(te[, c("Path", "total_p", "total_ci_sig")],
                          by = c("relationships" = "Path"))
 
-# ¼ä½ÓĞ§Ó¦ÏÔÖøĞÔ: plspm µÄ boot ²»Ìá¹©, ÓÃ plspm.fit ×Ô¶¨ÒåÖØ³éÑù
+# é—´æ¥æ•ˆåº”æ˜¾è‘—æ€§: plspm çš„ boot ä¸æä¾›, ç”¨ plspm.fit è‡ªå®šä¹‰é‡æŠ½æ ·
 eff_ind <- function(Path) {
   d <- nrow(Path); Pk <- diag(d); tot <- matrix(0, d, d)
   for (t in seq_len(d - 1)) { Pk <- Pk %*% Path; tot <- tot + Pk }
@@ -210,7 +210,7 @@ eff$indirect_ci_high <- apply(IND, 2, quantile, 0.975, names = FALSE)
 eff$indirect_sig <- !(eff$indirect_ci_low <= 0 & eff$indirect_ci_high >= 0)
 write.csv(eff, file = file.path(out_dir, "effects.csv"), row.names = FALSE)
 
-## 8. ÆäËû½á¹û ------------------------------------------------------------
+## 8. å…¶ä»–ç»“æœ ------------------------------------------------------------
 write.csv(as.data.frame(dat_pls$inner_summary),
           file.path(out_dir, "inner_summary.csv"), row.names = TRUE)
 write.csv(as.data.frame(dat_pls$outer_model),
@@ -221,13 +221,13 @@ gof_tab <- data.frame(GoF = dat_pls$gof, n_obs = nrow(data),
                       n_paths = sum(dat_path), n_LV = length(latent_vars))
 write.csv(gof_tab, file.path(out_dir, "gof.csv"), row.names = FALSE)
 
-# ²»Í¬ DROP_VARS ×éºÏµÄÍêÕû°¸ÀıÊı, ¹©ÇĞ»»ÅäÖÃÊ±²Î¿¼
+# ä¸åŒ DROP_VARS ç»„åˆçš„å®Œæ•´æ¡ˆä¾‹æ•°, ä¾›åˆ‡æ¢é…ç½®æ—¶å‚è€ƒ
 all_mvs <- unique(unlist(list(CPDOE="CPDOE", As="As",
   Geo=c("Longitude","Latitude"), Ni="Ni", Cd="Cd", Cu="Cu", Pb="Pb", Zn="Zn",
   Hg="Hg", TOC="TOC", Temperature="Temperature", fraction="fraction",
   Salinity="Salinity", PH="PH", DO="DO")))
 combos <- list(
-  "ÎŞ"                       = character(0),
+  "æ— "                       = character(0),
   "PH,DO"                    = c("PH","DO"),
   "PH,DO,fraction"           = c("PH","DO","fraction"),
   "PH,DO,fraction,TOC"       = c("PH","DO","fraction","TOC"),
@@ -244,8 +244,8 @@ case_tab <- do.call(rbind, lapply(names(combos), function(k) {
              n_complete = sum(complete.cases(clean_all[, uv, drop = FALSE])),
              n_paths = npath, stringsAsFactors = FALSE)
 }))
-write.csv(case_tab, file.path(out_dir, "ÍêÕû°¸ÀıÊı¶Ô±È.csv"), row.names = FALSE)
+write.csv(case_tab, file.path(out_dir, "å®Œæ•´æ¡ˆä¾‹æ•°å¯¹æ¯”.csv"), row.names = FALSE)
 
 cat("GoF =", dat_pls$gof, "\n")
-cat("½á¹ûÊä³ö:", out_dir, "\n")
+cat("ç»“æœè¾“å‡º:", out_dir, "\n")
 
